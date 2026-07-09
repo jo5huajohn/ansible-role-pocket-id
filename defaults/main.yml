@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT-0
+---
+# defaults file for pocket-id
+pocket_id_dir: /opt/pocket-id
+pocket_id_data_dir: "{{ pocket_id_dir }}/data"
