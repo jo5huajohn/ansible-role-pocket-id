@@ -3,23 +3,40 @@
 # tasks file for pocket-id
 - name: Create Pocket-Id root and data directory.
   ansible.builtin.file:
-    path: "{{ pocket_id_data_dir }}"
+    path: "{{ item }}"
     state: directory
-    mode: '0770'
-
-- name: Copy docker-compose file.
-  ansible.builtin.copy:
-    src: docker-compose.yml
-    dest: "{{ pocket_id_dir }}/docker-compose.yml"
-    mode: '0660'
+    owner: "{{ pocket_id_puid }}"
+    group: "{{ pocket_id_pgid }}"
+    mode: '0700'
+  loop:
+    - "{{ pocket_id_dir }}"
+    - "{{ pocket_id_data_dir }}"
 
 - name: Template .env file.
   ansible.builtin.template:
     src: .env.j2
     dest: "{{ pocket_id_dir }}/.env"
-    mode: '0660'
+    mode: '0600'
 
-- name: Start with docker-compose.
-  community.docker.docker_compose_v2:
-    project_src: "{{ pocket_id_dir }}"
-    state: present
+- name: Start Pocket-Id container.
+  community.docker.docker_container:
+    name: pocket-id
+    image: ghcr.io/pocket-id/pocket-id:v2-distroless
+    state: started
+    restart_policy: unless-stopped
+    env_file: "{{ pocket_id_dir }}/.env"
+    published_ports:
+      - "{{ pocket_id_port }}:1411"
+    volumes:
+      - "{{ pocket_id_data_dir }}:/app/data"
+    read_only: true
+    user: "{{ pocket_id_puid }}:{{ pocket_id_pgid }}"
+    healthcheck:
+      test:
+        - CMD
+        - /app/pocket-id
+        - healthcheck
+      interval: 1m30s
+      timeout: 5s
+      retries: 2
+      start_period: 10s
